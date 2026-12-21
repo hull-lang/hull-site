@@ -1,0 +1,69 @@
+@budget(hull_kb: 48, tables: 2)
+
+hull Panels[8] {
+  clock: f32
+  scroll: f32
+  width: [8]f32
+  height: [8]f32
+  count: [8]u32
+  visible: [8]f32
+  aim_x: [8]f32
+  aim_y: [8]f32
+  over: [8]f32
+  x: [8]f32
+  y: [8]f32
+  hover: [8]f32
+}
+
+hull Paths[512] {
+  spine: [512]Vec3
+  normal: [512]Vec3
+  wave: [512]f32
+  pos: [512]Vec3
+  vel: [512]Vec3
+}
+
+pub action step(dt: f32, scroll: f32)
+  effects pure {
+  Panels.clock += dt
+  let t = Panels.clock
+  let follow = 1.0 - exp(- 7.0 * dt)
+  Panels.scroll +=(scroll - Panels.scroll) * follow
+  for i in 0..8 {
+    Panels.x[i] +=(Panels.aim_x[i] - Panels.x[i]) * follow
+    Panels.y[i] +=(Panels.aim_y[i] - Panels.y[i]) * follow
+    Panels.hover[i] +=(Panels.over[i] - Panels.hover[i]) * follow
+  }
+
+  for i in 0..512 {
+    let u = f32(i) * 0.012271846
+    if dt == 0.0 {
+      // Unit normal to the projected trefoil tangent. WGSL sweeps the
+      // filaments around this fixed spine at the display's resolution.
+      let dx = cos(u) + 4.0 * cos(2.0 * u)
+      let dy = - sin(u) + 4.0 * sin(2.0 * u)
+      let inv = 1.0 / sqrt(dx * dx + dy * dy)
+      Paths.spine[i].x = sin(u) + 2.0 * sin(2.0 * u)
+      Paths.spine[i].y = cos(u) - 2.0 * cos(2.0 * u)
+      Paths.spine[i].z = - 1.2 * sin(3.0 * u)
+      Paths.normal[i].x = - dy * inv
+      Paths.normal[i].y = dx * inv
+      Paths.normal[i].z = 0.49 + 0.12 * sin(9.0 * u)
+    }
+    Paths.wave[i] = sin(1.65 * u - 0.82 * t) + 0.22 * sin(3.0 * u + 0.64 * t)
+
+    // Three travelling modes sampled by the interactive water preview.
+    // The shared SIMD kernel integrates the aligned positions in place.
+    if dt == 0.0 {
+      Paths.pos[i].x = sin(u)
+      Paths.pos[i].y = sin(u + 1.46)
+      Paths.pos[i].z = sin(u + 3.73)
+      Paths.vel[i].x = 0.68 * cos(u)
+      Paths.vel[i].y = 0.84 * cos(u + 1.46)
+      Paths.vel[i].z = 1.04 * cos(u + 3.73)
+    }
+    Paths.vel[i].x -= dt * 0.4624 * Paths.pos[i].x
+    Paths.vel[i].y -= dt * 0.7056 * Paths.pos[i].y
+    Paths.vel[i].z -= dt * 1.0816 * Paths.pos[i].z
+  }
+}

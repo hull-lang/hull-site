@@ -1,0 +1,275 @@
+@budget(hull_kb: 16, tables: 2)
+
+// Four independent, periodic deep-water modes. The shared SIMD integrator
+// advances all 1,024 elevations after each semi-implicit velocity update.
+hull Waves[256] {
+  pos: [256]Vec4
+  vel: [256]Vec4
+  trail: [256]Vec4
+}
+
+hull Scene[1] {
+  clock: f32
+  width: f32
+  height: f32
+  stacked: f32
+  compact: f32
+  link_x: f32
+  link_y: f32
+  link_scale: f32
+  scroll: f32
+  speed: f32
+  px: f32
+  py: f32
+  vx: f32
+  vy: f32
+  touch: f32
+  word: f32
+  surface: f32
+  model: f32
+  sea: f32
+  charts: f32
+  proof: f32
+  mark: f32
+  still: f32
+  surge: f32
+  sway: f32
+  heave: f32
+  heel: f32
+  pitch: f32
+  yaw: f32
+  forward: f32
+  lateral: f32
+  vertical: f32
+  roll_rate: f32
+  pitch_rate: f32
+  yaw_rate: f32
+  wake_head: i32
+  ripple_x: f32
+  ripple_z: f32
+  ripple_age: f32
+  ripple: f32
+  frame_head: i32
+  frame_count: i32
+  frames: [256]f32
+  trace: [256]f32
+  filtered: f32
+  mean: f32
+  spread: f32
+  jitter: f32
+}
+
+// Keep the display measurements independent of the fixed physics clock.
+// Two low-pass stages reject alternating present / interpolation costs.
+// Scale the trace and the raw jitter bars from the same observation window.
+pub action present(ms: f32)
+  effects pure {
+  let prev = Scene.frame_head & 255
+  let head =(prev + 1) & 255
+  if Scene.frame_count == 0 {
+    Scene.filtered = ms
+    Scene.trace[prev] = ms
+  }
+  Scene.filtered +=(ms - Scene.filtered) * 0.32
+  Scene.trace[head] = Scene.trace[prev] + 0.29 *(Scene.filtered - Scene.trace[prev])
+  Scene.frames[head] = ms
+  Scene.frame_head = head
+  if Scene.frame_count < 256 {
+    Scene.frame_count += 1
+  }
+  let n = Scene.frame_count
+  let mut total = 0.0
+  for i in 0..n {
+    total += Scene.trace[(head - i) & 255]
+  }
+  Scene.mean = total / f32(n)
+  let mut raw = 0.0
+  let mut smooth = 0.0
+  for i in 0..n {
+    let j =(head - i) & 255
+    raw += abs(Scene.frames[j] - Scene.mean)
+    smooth += abs(Scene.trace[j] - Scene.mean)
+  }
+  Scene.spread = smooth / f32(n)
+  Scene.jitter = raw / f32(n)
+}
+
+fn ramp(x: f32, a: f32, b: f32) -> f32 {
+  let u = clamp((x - a) /(b - a), 0.0, 1.0)
+  return u * u *(3.0 - 2.0 * u)
+}
+
+pub action viewport(w: f32, h: f32, stacked: f32)
+  effects pure {
+  Scene.width = w
+  Scene.height = h
+  Scene.stacked = stacked
+}
+
+pub action launch()
+  effects pure {
+  Scene.forward = 3.2
+  Scene.frame_head = 255
+  for i in 0..256 {
+    let a = f32(i) * 0.024543693
+    Waves.pos[i].x = 0.36 * sin(a)
+    Waves.pos[i].y = 0.21 * sin(a + 1.46)
+    Waves.pos[i].z = 0.12 * sin(a + 3.73)
+    Waves.pos[i].w = 0.065 * sin(a + 2.31)
+    Waves.vel[i].x = 0.36 * 2.118 * cos(a)
+    Waves.vel[i].y = 0.21 * 2.607 * cos(a + 1.46)
+    Waves.vel[i].z = 0.12 * 3.108 * cos(a + 3.73)
+    Waves.vel[i].w = 0.065 * 4.03 * cos(a + 2.31)
+    let history =(256 - i) & 255
+    Waves.trail[history].x = - f32(i) * Scene.forward / 60.0
+    Waves.trail[history].y = Scene.forward
+  }
+}
+
+// Interpolate the same four wave profiles the GPU samples at the waterline.
+// Each wave vector is in radians per metre. 256 / tau converts to samples.
+fn elevation(x: f32, z: f32) -> f32 {
+  let a =(0.395 * x + 0.23 * z) * 40.743665
+  let b =(- 0.315 * x + 0.617 * z) * 40.743665
+  let c =(0.83 * x - 0.53 * z) * 40.743665
+  let d =(1.37 * x + 0.93 * z) * 40.743665
+  let ia = i32(floor(a))
+  let ib = i32(floor(b))
+  let ic = i32(floor(c))
+  let id = i32(floor(d))
+  let ha = Waves.pos[ia & 255].x
+  let hb = Waves.pos[ib & 255].y
+  let hc = Waves.pos[ic & 255].z
+  let hd = Waves.pos[id & 255].w
+  let mut h = ha + hb + hc + hd
+  h +=(a - floor(a)) *(Waves.pos[(ia + 1) & 255].x - ha)
+  h +=(b - floor(b)) *(Waves.pos[(ib + 1) & 255].y - hb)
+  h +=(c - floor(c)) *(Waves.pos[(ic + 1) & 255].z - hc)
+  h +=(d - floor(d)) *(Waves.pos[(id + 1) & 255].w - hd)
+  if Scene.ripple > 0.001 {
+    let dx = x - Scene.ripple_x
+    let dz = z - Scene.ripple_z
+    let r = sqrt(dx * dx + dz * dz)
+    let ring = r - Scene.ripple_age * 4.0
+    h += Scene.ripple * cos(4.7 * ring) * exp(- 0.23 * ring * ring)
+  }
+  return h
+}
+
+// Six displacement probes on a 10 m hull. Sum hydrostatic lift and the
+// moments about the centre of mass, then integrate the six velocities.
+// X is forward, Y up and Z starboard. Angles are in radians.
+action sail(dt: f32)
+  effects pure {
+  let cy = cos(Scene.yaw)
+  let sy = sin(Scene.yaw)
+  let mut lift = - 9.81
+  let mut trim = 0.0
+  let mut roll = 0.0
+  for j in 0..6 {
+    let dx = f32(j / 2 - 1) * 3.31
+    let dz =(f32(j % 2) * 2.0 - 1.0) *(1.26 - 0.046 * dx * dx)
+    let water = elevation(Scene.surge + dx * cy - dz * sy, Scene.sway + dx * sy + dz * cy)
+    let depth = 0.41 + water - Scene.heave - dx * sin(Scene.pitch) + dz * sin(Scene.heel)
+    let force = clamp(depth, 0.0, 1.25) * 9.81 /(6.0 * 0.41)
+    lift += force
+    trim += dx * force
+    roll -= dz * force
+  }
+
+  let helm = clamp(Scene.px * Scene.touch * 2.2, - 1.0, 1.0) * Scene.sea
+  let wind = 1.0 + 0.21 * sin(Scene.clock * 0.84) + 0.24 * helm
+  let drive = 1.28 * wind * cos(Scene.heel) - 0.125 * Scene.forward * Scene.forward
+  let rudder = Scene.forward *(0.34 * helm - 0.57 * Scene.yaw)
+  let leeway = 0.21 * wind + Scene.forward * sy - 0.74 * Scene.sway
+  Scene.forward += dt *(drive - 1.7 * sin(Scene.pitch))
+  Scene.lateral += dt *(leeway - 1.63 * Scene.lateral)
+  Scene.vertical += dt *(lift - 3.0 * Scene.vertical)
+  Scene.roll_rate += dt *((roll + 3.86 * wind - 6.2 * sin(Scene.heel)) / 2.16 - 1.94 * Scene.roll_rate)
+  Scene.pitch_rate += dt *(trim / 9.6 - 2.56 * Scene.pitch_rate)
+  Scene.yaw_rate += dt *(rudder + 0.54 * Scene.heel - 1.82 * Scene.yaw_rate)
+  Scene.surge += dt * Scene.forward
+  Scene.sway += dt * Scene.lateral
+  Scene.heave += dt * Scene.vertical
+  Scene.heel += dt * Scene.roll_rate
+  Scene.pitch += dt * Scene.pitch_rate
+  Scene.yaw += dt * Scene.yaw_rate
+
+  // Store the track in world coordinates so a turn bends only new wake.
+  let head =(Scene.wake_head + 1) & 255
+  Scene.wake_head = head
+  Waves.trail[head].x = Scene.surge
+  Waves.trail[head].y = Scene.forward
+  Waves.trail[head].z = Scene.sway
+  Waves.trail[head].w = Scene.yaw
+}
+
+pub action step(dt: f32, goal: f32, x: f32, y: f32, force: f32, still: f32)
+  effects pure {
+  Scene.still = still
+  let acceleration = 784.0 *(goal - Scene.scroll) - 41.0 * Scene.speed
+  Scene.speed += acceleration * dt
+  Scene.scroll = clamp(Scene.scroll + Scene.speed * dt, 0.0, 1.0)
+  if still > 0.0 or dt == 0.0 {
+    Scene.speed = 0.0
+    Scene.scroll = goal
+  }
+
+  // Wide tool cards stay in their own formation throughout a tall chapter.
+  let s = Scene.scroll * 6.0
+  let a = ramp(s, 0.035, 0.965)
+  let b = ramp(s, 1.035, 1.965)
+  let c = ramp(s, 2.035, 2.965)
+  let d = ramp(s, 3.035, 3.965)
+  let e = ramp(s, 4.14, 4.86)
+  let f = ramp(s, 5.14, 5.86)
+  Scene.word = 1.0 - a
+  Scene.surface = a - b
+  Scene.model = b - c
+  Scene.sea = c - d
+  Scene.charts = d - e
+  Scene.proof = e - f
+  Scene.mark = f
+
+  if Scene.touch < 0.001 or still > 0.0 {
+    Scene.px = x
+    Scene.py = y
+    Scene.vx = 0.0
+    Scene.vy = 0.0
+  }
+  Scene.vx +=((x - Scene.px) * 580.0 - 36.0 * Scene.vx) * dt
+  Scene.vy +=((y - Scene.py) * 580.0 - 36.0 * Scene.vy) * dt
+  Scene.px += Scene.vx * dt
+  Scene.py += Scene.vy * dt
+  Scene.touch +=(force - Scene.touch) * 10.0 * dt
+  if still > 0.0 {
+    Scene.touch = 0.0
+  }
+
+  if dt > 0.0 and still == 0.0 {
+    Scene.clock += dt
+    Scene.ripple_age += dt
+    Scene.ripple *= 1.0 - dt * 1.75
+    if force > 1.0 and Scene.sea > 0.0 {
+      // Invert the water-plane perspective projection under the pointer.
+      let ar = Scene.width / Scene.height
+      let scale = 0.043 - 0.014 * Scene.stacked - 0.005 * Scene.compact
+      let sx =(Scene.px - 0.17 * ar *(1.0 - Scene.stacked)) / scale
+      let sy =(Scene.py - 0.164 + 0.142 * Scene.stacked) / scale
+      let cz = sy / clamp(0.268 + 0.024 * sy, 0.1, 2.0)
+      let cx = sx *(1.0 - 0.024 * cz)
+      Scene.ripple_x = Scene.surge + 0.949 * cx + 0.315 * cz
+      Scene.ripple_z = Scene.sway - 0.315 * cx + 0.949 * cz
+      Scene.ripple_age = 0.0
+      Scene.ripple = 0.42 * Scene.sea
+    }
+    sail(dt)
+    // Deep-water dispersion: omega squared = g * length(k).
+    for i in 0..256 {
+      Waves.vel[i].x -= dt * 4.484 * Waves.pos[i].x
+      Waves.vel[i].y -= dt * 6.795 * Waves.pos[i].y
+      Waves.vel[i].z -= dt * 9.662 * Waves.pos[i].z
+      Waves.vel[i].w -= dt * 16.246 * Waves.pos[i].w
+    }
+  }
+}
