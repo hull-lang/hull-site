@@ -25,6 +25,7 @@ const profile = mkdtempSync(join(out, "profile-"));
 const mime = {
   ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm",
   ".svg": "image/svg+xml", ".webp": "image/webp", ".png": "image/png", ".woff2": "font/woff2",
+  ".sh": "text/plain; charset=utf-8",
 };
 // Dispatch through the production Worker with Cloudflare SPA static asset fallback
 // matching cloudflare.config.ts (`notFoundHandling: "single-page-application"`).
@@ -481,6 +482,13 @@ try {
   })()`);
   assert.deepEqual(og, { url: "https://hull-lang.org/og.png", width: 1200, height: 630 });
   assert.deepEqual(readFileSync("public/og.png"), readFileSync(join(root, "og.png")));
+  const install = await fetch(url + "/install.sh");
+  assert.equal(install.status, 200);
+  assert(
+    install.headers.get("content-type")?.startsWith("text/plain"),
+    "Unexpected /install.sh content-type: " + install.headers.get("content-type"),
+  );
+  assert.deepEqual(Buffer.from(await install.arrayBuffer()), readFileSync("public/install.sh"));
   vqa("og", ["public/og.png"]);
   const routes = () => verifyRoutes({ out, send, evaluate, load, click, settle });
   const docs = () => verifyDocs({ out, url, load, viewport, send, evaluate, capture, assemble, click, vqa });

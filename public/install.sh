@@ -16,6 +16,13 @@ detect_target() {
   arch="$(uname -m)"
   case "$os:$arch" in
     Darwin:arm64|Darwin:aarch64) printf "aarch64-macos" ;;
+    Darwin:x86_64)
+      if [ "$(sysctl -n sysctl.proc_translated 2>/dev/null || true)" = "1" ]; then
+        printf "aarch64-macos"
+      else
+        fail "unsupported platform $os/$arch (supported: aarch64-macos, x86_64-linux, aarch64-linux)"
+      fi
+      ;;
     Linux:x86_64|Linux:amd64) printf "x86_64-linux" ;;
     Linux:aarch64|Linux:arm64) printf "aarch64-linux" ;;
     *) fail "unsupported platform $os/$arch (supported: aarch64-macos, x86_64-linux, aarch64-linux)" ;;
@@ -54,7 +61,9 @@ TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/hull-install.XXXXXX")"
 cleanup() {
   rm -rf "$TMP_DIR"
 }
-trap cleanup EXIT INT TERM
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 printf "Downloading %s...\n" "${DOWNLOAD_BASE}/${ARCHIVE}"
 curl -fsSL "${DOWNLOAD_BASE}/${ARCHIVE}" -o "${TMP_DIR}/${ARCHIVE}" || fail "failed to download ${ARCHIVE}"
@@ -65,12 +74,32 @@ EXPECTED="$(awk -v f="$ARCHIVE" '$2 == f || $2 == ("*" f) { print $1; exit }' "$
 ACTUAL="$(sha256_file "${TMP_DIR}/${ARCHIVE}")"
 [ "$EXPECTED" = "$ACTUAL" ] || fail "SHA-256 mismatch for ${ARCHIVE} (expected ${EXPECTED}, got ${ACTUAL})"
 
-tar -xzf "${TMP_DIR}/${ARCHIVE}" -C "$TMP_DIR"
-[ -f "${TMP_DIR}/hull" ] || fail "archive ${ARCHIVE} did not contain hull binary"
+TAR_LIST="${TMP_DIR}/tar.list"
+tar -tzf "${TMP_DIR}/${ARCHIVE}" > "$TAR_LIST" || fail "failed to inspect ${ARCHIVE}"
+ENTRY_COUNT=0
+while IFS= read -r entry || [ -n "$entry" ]; do
+  ENTRY_COUNT=$((ENTRY_COUNT + 1))
+  case "$entry" in
+    hull|./hull) ;;
+    *) fail "archive ${ARCHIVE} contains unexpected entry: ${entry}" ;;
+  esac
+done < "$TAR_LIST"
+[ "$ENTRY_COUNT" -eq 1 ] || fail "archive ${ARCHIVE} must contain exactly one hull binary (found ${ENTRY_COUNT} entries)"
+
+tar -xzf "${TMP_DIR}/${ARCHIVE}" -C "$TMP_DIR" || fail "failed to extract ${ARCHIVE}"
+if [ ! -f "${TMP_DIR}/hull" ] || [ -L "${TMP_DIR}/hull" ]; then
+  fail "archive ${ARCHIVE} did not contain regular hull binary"
+fi
 chmod 755 "${TMP_DIR}/hull"
 
 mkdir -p "$INSTALL_DIR"
+if [ -d "${INSTALL_DIR}/hull" ]; then
+  fail "cannot install to ${INSTALL_DIR}/hull: destination is a directory"
+fi
 mv -f "${TMP_DIR}/hull" "${INSTALL_DIR}/hull"
+if [ ! -f "${INSTALL_DIR}/hull" ] || [ -L "${INSTALL_DIR}/hull" ] || [ ! -x "${INSTALL_DIR}/hull" ]; then
+  fail "failed to verify installed binary at ${INSTALL_DIR}/hull"
+fi
 
 printf "Installed hull to %s/hull\n" "$INSTALL_DIR"
 case ":${PATH}:" in
