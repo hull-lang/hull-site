@@ -82,7 +82,7 @@ export async function verifyDocs({ out, url, load, viewport, send, evaluate, cap
         reference: Boolean(document.querySelector("#reference,pre,a[href='#reference']") || document.body.innerText.includes("Quick reference")),
         commands: Array.from(document.querySelectorAll(".intro code"), e => e.textContent),
         links: Array.from(document.querySelectorAll(".masthead a,.docs-footer a"), a => a.getAttribute("href")),
-        labels: Array.from(document.querySelectorAll('a[href="https://ambedo.ink"]'), a => a.textContent.trim()),
+        labels: Array.from(document.querySelectorAll('a[href="https://github.com/hull-lang"]'), a => a.textContent.trim()),
         panels: Array.from(document.querySelectorAll("[data-fx]"), el => {
           const {left, top, width, height} = el.getBoundingClientRect();
           return { name: el.dataset.fx, left, top: top + scrollY, width, height };
@@ -103,8 +103,8 @@ export async function verifyDocs({ out, url, load, viewport, send, evaluate, cap
       .map(name => "https://github.com/hull-lang/" + name));
     assert.deepEqual(report.commands, ["npx skills add hull-lang/skills", "hull-vite init my-app"]);
     assert.deepEqual(report.panels.map(p => p.name), effects);
-    assert.deepEqual(report.labels, ["Demo", "Demo"]);
-    assert.deepEqual(report.links, ["/", "/docs", "https://ambedo.ink", "/", "/docs", "https://ambedo.ink"]);
+    assert.deepEqual(report.labels, ["GitHub", "GitHub"]);
+    assert.deepEqual(report.links, ["/", "/docs", "https://github.com/hull-lang", "/", "/docs", "https://github.com/hull-lang"]);
 
     // Stitch real viewport captures. Split on whitespace or text, never
     // through an animated panel, so there is no synthetic full-page canvas.

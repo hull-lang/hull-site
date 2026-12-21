@@ -21,8 +21,8 @@ export function Links(props: { docs?: boolean }) {
   return (
     <nav class="links" aria-label="Resources">
       <a href="/docs" aria-current={props.docs ? "page" : undefined}>Docs</a>
-      <a href="https://ambedo.ink">
-        Demo
+      <a href="https://github.com/hull-lang">
+        GitHub
         <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
           <path d="M3 13 13 3M4 3h9v9" stroke="currentColor" stroke-width="1.45" />
         </svg>

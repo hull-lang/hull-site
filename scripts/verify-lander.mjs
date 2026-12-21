@@ -415,7 +415,7 @@ async function compatibility() {
         ...Array.from(document.querySelectorAll(".masthead nav a"), a => a.href)];
     })()`);
     assert.deepEqual(status, [2400, 0, "npx skills add hull-lang/skills", "hull-vite init my-app",
-      url + "/docs", "https://ambedo.ink/"]);
+      url + "/docs", "https://github.com/hull-lang"]);
     vqa("fallback-" + w, [await capture("fallback-" + w)]);
   }
   await load("fallback", "/docs");

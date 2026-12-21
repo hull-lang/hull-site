@@ -38,8 +38,8 @@ export async function verifyScroll({ out, send, evaluate, capture, vqa, settle }
   assert.deepEqual(flow.pinned, ["stage"]);
   assert(flow.natural);
   assert.equal(flow.snap, "none");
-  assert.deepEqual(flow.links, ["/docs", "https://ambedo.ink", "/docs", "https://ambedo.ink"]);
-  assert.deepEqual(flow.labels, ["Docs", "Demo", "Docs", "Demo"]);
+  assert.deepEqual(flow.links, ["/docs", "https://github.com/hull-lang", "/docs", "https://github.com/hull-lang"]);
+  assert.deepEqual(flow.labels, ["Docs", "GitHub", "Docs", "GitHub"]);
   assert.equal(flow.anchor, "The deterministic engine language for agents.");
   assert.deepEqual(flow.domains, ["hull", "hull-3d", "hull-physics", "hull-charts"]);
   assert.deepEqual(flow.cards.map(c => c.name), ["hull check", "hull vqa", "hull-vite perf", "@hull-lang/sdk", "@hull-lang/vite", "hull-lang/skills"]);
