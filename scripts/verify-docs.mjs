@@ -4,8 +4,9 @@ import { join } from "node:path";
 
 export async function verifyDocs({ out, url, load, viewport, send, evaluate, capture, assemble, click, vqa }) {
   const html = readFileSync("dist/public/index.html", "utf8");
-  const config = JSON.parse(readFileSync(".cloudflare/output/v1/workers/default/worker.config.json", "utf8"));
-  for (const route of ["/api/*", "/docs", "/docs/*"]) assert(config.assets.runWorkerFirst.includes(route));
+  const config = JSON.parse(readFileSync(".cloudflare/output/v0/workers/default/worker.config.json", "utf8"));
+  assert.equal(config.assets.notFoundHandling, "single-page-application");
+  assert(config.assets.runWorkerFirst.includes("/api/health"));
   for (const route of ["/docs", "/docs/", "/docs/guide/start?reload=1"]) {
     const response = await fetch(url + route, { redirect: "manual" });
     assert.equal(response.status, 200);
@@ -14,7 +15,7 @@ export async function verifyDocs({ out, url, load, viewport, send, evaluate, cap
   }
   assert.deepEqual(await (await fetch(url + "/api/health")).json(), { ok: true, app: "hull-site", env: "qa" });
   assert.equal((await fetch(url + "/api/missing")).status, 404);
-  assert.equal((await fetch(url + "/docs-other")).status, 404);
+  assert.equal((await fetch(url + "/assets/missing.js")).status, 404);
 
   async function header(w) {
     const layout = await evaluate(`(() => {
@@ -99,8 +100,15 @@ export async function verifyDocs({ out, url, load, viewport, send, evaluate, cap
     assert(report.gap >= 0, "Masthead overlaps the docs header");
     assert.equal(report.diagrams, 3);
     assert.equal(report.prompts, 4);
-    assert.deepEqual(report.packages, ["hull", "hull-sdk", "hull-vite", "hull-3d", "hull-physics", "hull-charts", "skills"]
-      .map(name => "https://github.com/hull-lang/" + name));
+    assert.deepEqual(report.packages, [
+      "hull",
+      "hull/tree/main/js/hull-sdk",
+      "hull/tree/main/js/hull-vite",
+      "hull/tree/main/libs/hull-3d",
+      "hull/tree/main/libs/hull-physics",
+      "hull/tree/main/libs/hull-charts",
+      "skills",
+    ].map(path => "https://github.com/hull-lang/" + path));
     assert.deepEqual(report.commands, ["npx skills add hull-lang/skills", "hull-vite init my-app"]);
     assert.deepEqual(report.panels.map(p => p.name), effects);
     assert.deepEqual(report.labels, ["GitHub", "GitHub"]);

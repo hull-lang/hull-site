@@ -34,8 +34,8 @@ node scripts/verify-lander.mjs
 ## Ecosystem
 
 - [hull-lang.org](https://hull-lang.org) · [hull-lang.org/docs](https://hull-lang.org/docs)
-- [`hull-lang/hull`](https://github.com/hull-lang/hull) · [`hull-lang/hull-sdk`](https://github.com/hull-lang/hull-sdk) · [`hull-lang/hull-vite`](https://github.com/hull-lang/hull-vite) · [`hull-lang/skills`](https://github.com/hull-lang/skills)
-- [`hull-lang/hull-3d`](https://github.com/hull-lang/hull-3d) · [`hull-lang/hull-physics`](https://github.com/hull-lang/hull-physics) · [`hull-lang/hull-charts`](https://github.com/hull-lang/hull-charts)
+- [`hull-lang/hull`](https://github.com/hull-lang/hull) · [`@hull-lang/sdk`](https://github.com/hull-lang/hull/tree/main/js/hull-sdk) · [`@hull-lang/vite`](https://github.com/hull-lang/hull/tree/main/js/hull-vite) · [`hull-lang/skills`](https://github.com/hull-lang/skills)
+- [`hull-3d`](https://github.com/hull-lang/hull/tree/main/libs/hull-3d) · [`hull-physics`](https://github.com/hull-lang/hull/tree/main/libs/hull-physics) · [`hull-charts`](https://github.com/hull-lang/hull/tree/main/libs/hull-charts)
 
 ## License
 

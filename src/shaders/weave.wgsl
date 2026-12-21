@@ -146,16 +146,19 @@ fn sailboat(row: u32, u: f32, q: vec3f, line: bool, aspect: f32, t: f32, afloat:
 
 // Sample the same four SIMD-integrated modes as the six buoyancy probes.
 fn elevation(world: vec2f) -> f32 {
-  let phase = (world.x * vec4f(0.395, -0.315, 0.83, 1.37)
-             + world.y * vec4f(0.23, 0.617, -0.53, 0.93)) * 40.743665;
+  let phase = vec4f(
+    wave_phase_a(world.x, world.y),
+    wave_phase_b(world.x, world.y),
+    wave_phase_c(world.x, world.y),
+    wave_phase_d(world.x, world.y),
+  );
   let j = vec4u(vec4i(floor(phase))) & vec4u(255u);
   let n = (j + 1u) & vec4u(255u);
   let lo = vec4f(waves.pos[j.x].x, waves.pos[j.y].y, waves.pos[j.z].z, waves.pos[j.w].w);
   let hi = vec4f(waves.pos[n.x].x, waves.pos[n.y].y, waves.pos[n.z].z, waves.pos[n.w].w);
   var h = dot(mix(lo, hi, fract(phase)), vec4f(1));
   if (s.ripple > 0.001) {
-    let r = distance(world, vec2f(s.ripple_x, s.ripple_z)) - s.ripple_age * 4.0;
-    h += s.ripple * cos(4.7 * r) * exp(-0.23 * r * r);
+    h += ripple_height(world.x - s.ripple_x, world.y - s.ripple_z, s.ripple_age, s.ripple);
   }
   return h;
 }

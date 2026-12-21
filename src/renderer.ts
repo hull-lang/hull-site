@@ -2,6 +2,8 @@ import {
   compileShaders,
   createGpuPassTimer,
   createMipPyramid,
+  createRenderBindGroup,
+  createShaderBindGroup,
   createTableBuffers,
   dispatchChainedCompute,
   type GpuContext,
@@ -9,9 +11,13 @@ import {
 } from "@hull-lang/sdk";
 import { HULL_LAYOUT, type HullProgram } from "./lander.hull?wasm";
 import { createVessel } from "./vessel";
-import weave from "./shaders/weave.wgsl";
-import advect, { STRUCT_SIZES } from "./shaders/advect.wgsl";
-import light from "./shaders/light.wgsl";
+import weave, { ENTRY_BINDINGS as WEAVE_BINDINGS, ENTRY_POINTS as WEAVE_ENTRY } from "./shaders/weave.wgsl";
+import advect, {
+  ENTRY_BINDINGS as ADVECT_BINDINGS,
+  ENTRY_POINTS as ADVECT_ENTRY,
+  STRUCT_SIZES,
+} from "./shaders/advect.wgsl";
+import light, { ENTRY_BINDINGS as LIGHT_BINDINGS, ENTRY_POINTS as LIGHT_ENTRY } from "./shaders/light.wgsl";
 import { emblemTargets, FIBRES, PARTICLES, wordTargets } from "./type";
 
 const levels = 6;
@@ -28,38 +34,38 @@ export async function createRenderer(ctx: GpuContext, prog: HullProgram, signal:
   const constants = { fibres: FIBRES };
   const [form, move, draw, decay, scatter, combine, develop] = await Promise.all([
     device.createComputePipelineAsync({
-      layout: "auto", compute: { module: loom, entryPoint: "weave", constants },
+      layout: "auto", compute: { module: loom, entryPoint: WEAVE_ENTRY.weave, constants },
     }),
     device.createComputePipelineAsync({
-      layout: "auto", compute: { module: ink, entryPoint: "advect", constants },
+      layout: "auto", compute: { module: ink, entryPoint: ADVECT_ENTRY.advect, constants },
     }),
     device.createRenderPipelineAsync({
       layout: "auto",
       primitive: { topology: "triangle-strip" },
-      vertex: { module: ink, entryPoint: "stroke", constants },
+      vertex: { module: ink, entryPoint: ADVECT_ENTRY.stroke, constants },
       fragment: {
-        module: ink, entryPoint: "photon",
+        module: ink, entryPoint: ADVECT_ENTRY.photon,
         targets: [{ format: hdr, blend: { color: { srcFactor: "constant", dstFactor: "one" }, alpha: {} } }],
       },
     }),
     device.createRenderPipelineAsync({
-      layout: "auto", vertex: { module: lens, entryPoint: "screen" },
+      layout: "auto", vertex: { module: lens, entryPoint: LIGHT_ENTRY.screen },
       fragment: {
-        module: lens, entryPoint: "decay",
+        module: lens, entryPoint: LIGHT_ENTRY.decay,
         targets: [{ format: hdr, blend: { color: { dstFactor: "one-minus-constant" }, alpha: {} } }],
       },
     }),
     device.createRenderPipelineAsync({
-      layout: "auto", vertex: { module: lens, entryPoint: "screen" },
-      fragment: { module: lens, entryPoint: "scatter", targets: [{ format: hdr }] },
+      layout: "auto", vertex: { module: lens, entryPoint: LIGHT_ENTRY.screen },
+      fragment: { module: lens, entryPoint: LIGHT_ENTRY.scatter, targets: [{ format: hdr }] },
     }),
     device.createRenderPipelineAsync({
-      layout: "auto", vertex: { module: lens, entryPoint: "screen" },
-      fragment: { module: lens, entryPoint: "combine", targets: [{ format: hdr }] },
+      layout: "auto", vertex: { module: lens, entryPoint: LIGHT_ENTRY.screen },
+      fragment: { module: lens, entryPoint: LIGHT_ENTRY.combine, targets: [{ format: hdr }] },
     }),
     device.createRenderPipelineAsync({
-      layout: "auto", vertex: { module: lens, entryPoint: "screen" },
-      fragment: { module: lens, entryPoint: "develop", targets: [{ format: output }] },
+      layout: "auto", vertex: { module: lens, entryPoint: LIGHT_ENTRY.screen },
+      fragment: { module: lens, entryPoint: LIGHT_ENTRY.develop, targets: [{ format: output }] },
     }),
   ]);
 
@@ -76,28 +82,18 @@ export async function createRenderer(ctx: GpuContext, prog: HullProgram, signal:
   device.queue.writeBuffer(glyph, 0, wordTargets());
   device.queue.writeBuffer(glyph, PARTICLES * 16, emblemTargets());
 
-  const buffers = (pipeline: GPUComputePipeline | GPURenderPipeline, bindings: [number, GPUBuffer][]) =>
-    device.createBindGroup({
-      layout: pipeline.getBindGroupLayout(0),
-      entries: bindings.map(([binding, buffer]) => ({ binding, resource: { buffer } })),
-    });
-
   const dispatches: [ComputeDispatchSpec, ComputeDispatchSpec] = [
     {
       label: "weave", pipeline: form, workgroups: [PARTICLES / 128],
-      bindGroups: [buffers(form, [[0, scene], [1, waves], [2, glyph], [3, targets], [4, rig]])],
+      bindGroups: [createShaderBindGroup(device, form, WEAVE_BINDINGS.weave, 0, { s: scene, waves, glyph, destination: targets, rig })],
     },
     {
       label: "advect", pipeline: move, workgroups: [PARTICLES / 128],
-      bindGroups: [buffers(move, [[0, scene], [1, targets], [2, points]])],
+      bindGroups: [createShaderBindGroup(device, move, ADVECT_BINDINGS.advect, 0, { s: scene, destination: targets, particles: points })],
     },
   ];
-  const strokes = buffers(draw, [[0, scene], [3, points]]);
-  const sampler = device.createSampler({ minFilter: "linear", magFilter: "linear" });
-  const sample = (pipeline: GPURenderPipeline, view: GPUTextureView) => device.createBindGroup({
-    layout: pipeline.getBindGroupLayout(0),
-    entries: [{ binding: 0, resource: view }, { binding: 1, resource: sampler }],
-  });
+  const strokes = createRenderBindGroup(device, draw, ADVECT_BINDINGS.stroke, ADVECT_BINDINGS.photon, 0, { s: scene, points });
+  const linear = device.createSampler({ minFilter: "linear", magFilter: "linear" });
   const renderPass = (view: GPUTextureView, index: number, loadOp: GPULoadOp = "clear"): GPURenderPassDescriptor => ({
     label: labels[index],
     colorAttachments: [{ view, loadOp, storeOp: "store", clearValue: [0, 0, 0, 0] }],
@@ -119,11 +115,15 @@ export async function createRenderer(ctx: GpuContext, prog: HullProgram, signal:
     const halo = glow.createView();
     let source = base;
     const bloom = downsample.map((view, i) => {
-      const group = sample(scatter, source);
+      const group = createRenderBindGroup(device, scatter, LIGHT_BINDINGS.screen, LIGHT_BINDINGS.scatter, 0, { hdr: source, linear });
       source = view;
       return { descriptor: renderPass(view, 3 + i), group, pipeline: scatter };
     });
-    bloom.push({ descriptor: renderPass(halo, 3 + levels), group: sample(combine, pyramid.fullView), pipeline: combine });
+    bloom.push({
+      descriptor: renderPass(halo, 3 + levels),
+      group: createRenderBindGroup(device, combine, LIGHT_BINDINGS.screen, LIGHT_BINDINGS.combine, 0, { hdr: pyramid.fullView, linear }),
+      pipeline: combine,
+    });
     return {
       destroy() {
         pyramid.destroy();
@@ -132,10 +132,7 @@ export async function createRenderer(ctx: GpuContext, prog: HullProgram, signal:
       emission: renderPass(base, 2),
       history: renderPass(base, 2, "load"),
       bloom,
-      output: device.createBindGroup({
-        layout: develop.getBindGroupLayout(0),
-        entries: [{ binding: 0, resource: base }, { binding: 1, resource: sampler }, { binding: 2, resource: halo }],
-      }),
+      output: createRenderBindGroup(device, develop, LIGHT_BINDINGS.screen, LIGHT_BINDINGS.develop, 0, { hdr: base, linear, halo }),
     };
   }
 

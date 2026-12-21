@@ -8,7 +8,7 @@ import { verifyScroll } from "./verify-scroll.mjs";
 import { verifyRoutes } from "./verify-routes.mjs";
 import { verifyDocs, capturePosters } from "./verify-docs.mjs";
 import { verifyParticles } from "./verify-particles.mjs";
-import worker from "../.cloudflare/output/v1/workers/default/bundle/index.js";
+import worker from "../.cloudflare/output/v0/workers/default/bundle/index.js";
 
 const out = "/tmp/hull-site-qa";
 const root = resolve("dist/public");
@@ -26,18 +26,23 @@ const mime = {
   ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm",
   ".svg": "image/svg+xml", ".webp": "image/webp", ".png": "image/png", ".woff2": "font/woff2",
 };
-// Dispatch through the production Worker. The local assets binding has no
-// SPA fallback, so only the Worker's routing can resolve a docs URL.
+// Dispatch through the production Worker with Cloudflare SPA static asset fallback
+// matching cloudflare.config.ts (`notFoundHandling: "single-page-application"`).
 const assets = {
   async fetch(request) {
     const { pathname } = new URL(request.url);
     const file = resolve(root, pathname === "/" ? "index.html" : "." + pathname);
-    if (!file.startsWith(root + "/") || !mime[extname(file)] || !existsSync(file)) {
-      return new Response(null, { status: 404 });
+    if (file.startsWith(root + "/") && mime[extname(file)] && existsSync(file)) {
+      return new Response(request.method === "HEAD" ? null : readFileSync(file), {
+        headers: { "content-type": mime[extname(file)], "cache-control": "no-store" },
+      });
     }
-    return new Response(request.method === "HEAD" ? null : readFileSync(file), {
-      headers: { "content-type": mime[extname(file)], "cache-control": "no-store" },
-    });
+    if (!extname(pathname)) {
+      return new Response(request.method === "HEAD" ? null : readFileSync(join(root, "index.html")), {
+        headers: { "content-type": "text/html", "cache-control": "no-store" },
+      });
+    }
+    return new Response(null, { status: 404 });
   },
 };
 const server = createServer(async (req, res) => {

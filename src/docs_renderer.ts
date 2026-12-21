@@ -1,11 +1,12 @@
 import {
-  createGpuGraph, createMipPyramid, createTableBuffers, dispatchChainedCompute,
+  createGpuGraph, createMipPyramid, createRenderBindGroup, createShaderBindGroup,
+  createTableBuffers, dispatchChainedCompute,
   type ComputeDispatchSpec, type GpuContext, type ViewportHostHandle, type ViewportUpdateSnapshot,
 } from "@hull-lang/sdk";
 import { HULL_LAYOUT, type HullProgram } from "./docs.hull?wasm";
 import { createVessel } from "./vessel";
-import effects, { STRUCT_SIZES } from "./shaders/docs_fx.wgsl";
-import light from "./shaders/light.wgsl";
+import effects, { ENTRY_BINDINGS as FX_BINDINGS, ENTRY_POINTS as FX_ENTRY, STRUCT_SIZES } from "./shaders/docs_fx.wgsl";
+import light, { ENTRY_BINDINGS as LIGHT_BINDINGS, ENTRY_POINTS as LIGHT_ENTRY } from "./shaders/light.wgsl";
 
 const { Panels } = HULL_LAYOUT.tables;
 const stride = 65_536;
@@ -23,23 +24,23 @@ export async function createDocsRenderer(ctx: GpuContext, prog: HullProgram, sig
     async createPipelines({ fx, lens }) {
       const [simulate, stroke, scatter, preview, rig] = await Promise.all([
         device.createComputePipelineAsync({
-          layout: "auto", compute: { module: fx, entryPoint: "simulate", constants: { stride } },
+          layout: "auto", compute: { module: fx, entryPoint: FX_ENTRY.simulate, constants: { stride } },
         }),
         device.createRenderPipelineAsync({
           layout: "auto", primitive: { topology: "triangle-strip" },
-          vertex: { module: fx, entryPoint: "stroke", constants: { stride } },
+          vertex: { module: fx, entryPoint: FX_ENTRY.stroke, constants: { stride } },
           fragment: {
-            module: fx, entryPoint: "photon",
+            module: fx, entryPoint: FX_ENTRY.photon,
             targets: [{ format: hdr, blend: { color: { dstFactor: "one" }, alpha: {} } }],
           },
         }),
         device.createRenderPipelineAsync({
-          layout: "auto", vertex: { module: lens, entryPoint: "screen" },
-          fragment: { module: lens, entryPoint: "scatter", targets: [{ format: hdr }] },
+          layout: "auto", vertex: { module: lens, entryPoint: LIGHT_ENTRY.screen },
+          fragment: { module: lens, entryPoint: LIGHT_ENTRY.scatter, targets: [{ format: hdr }] },
         }),
         device.createRenderPipelineAsync({
-          layout: "auto", vertex: { module: lens, entryPoint: "screen" },
-          fragment: { module: lens, entryPoint: "preview", targets: [{ format }] },
+          layout: "auto", vertex: { module: lens, entryPoint: LIGHT_ENTRY.screen },
+          fragment: { module: lens, entryPoint: LIGHT_ENTRY.preview, targets: [{ format }] },
         }),
         createVessel(device, signal),
       ]);
@@ -50,29 +51,14 @@ export async function createDocsRenderer(ctx: GpuContext, prog: HullProgram, sig
       const points = device.createBuffer({
         label: "Preview particles", usage: GPUBufferUsage.STORAGE, size: Panels.capacity * stride * STRUCT_SIZES.Point,
       });
-      const seeds = device.createBindGroup({
-        layout: simulate.getBindGroupLayout(0),
-        entries: [
-          { binding: 0, resource: { buffer: panels } },
-          { binding: 1, resource: { buffer: paths } },
-          { binding: 2, resource: { buffer: points } },
-          { binding: 4, resource: { buffer: rig } },
-        ],
-      });
-      const vertices = device.createBindGroup({
-        layout: stroke.getBindGroupLayout(0),
-        entries: [{ binding: 0, resource: { buffer: panels } }, { binding: 3, resource: { buffer: points } }],
-      });
       const linear = device.createSampler({ minFilter: "linear", magFilter: "linear" });
-      const sample = (pipeline: GPURenderPipeline, view: GPUTextureView) => device.createBindGroup({
-        layout: pipeline.getBindGroupLayout(0),
-        entries: [{ binding: 0, resource: view }, { binding: 1, resource: linear }],
-      });
       const dispatch: ComputeDispatchSpec = {
-        label: "simulate", pipeline: simulate, bindGroups: [seeds], workgroups: [stride / 128, Panels.capacity],
+        label: "simulate", pipeline: simulate, workgroups: [stride / 128, Panels.capacity],
+        bindGroups: [createShaderBindGroup(device, simulate, FX_BINDINGS.simulate, 0, { panels, paths, next: points, rig })],
       };
       return {
-        dispatch, tables, stroke, vertices, scatter, preview, sample,
+        dispatch, tables, stroke, scatter, preview, linear,
+        vertices: createRenderBindGroup(device, stroke, FX_BINDINGS.stroke, FX_BINDINGS.photon, 0, { panels, points }),
         destroy() {
           tables.destroy();
           points.destroy();
@@ -89,7 +75,9 @@ export async function createDocsRenderer(ctx: GpuContext, prog: HullProgram, sig
       const pass = (view: GPUTextureView): GPURenderPassDescriptor => ({ colorAttachments: [attachment(view)] });
       let source = base;
       const pyramid = downsample.map((view, i) => {
-        const group = pipelines.sample(pipelines.scatter, source);
+        const group = createRenderBindGroup(device, pipelines.scatter, LIGHT_BINDINGS.screen, LIGHT_BINDINGS.scatter, 0, {
+          hdr: source, linear: pipelines.linear,
+        });
         source = view;
         const size = bloom.sizes[i + 1];
         if (!size) throw new Error("Missing preview mip");
@@ -98,7 +86,9 @@ export async function createDocsRenderer(ctx: GpuContext, prog: HullProgram, sig
       const final: GPURenderPassDescriptor = { colorAttachments: [output] };
       return {
         emission: pass(base), pyramid, output, final, destroy: bloom.destroy,
-        group: pipelines.sample(pipelines.preview, bloom.fullView),
+        group: createRenderBindGroup(device, pipelines.preview, LIGHT_BINDINGS.screen, LIGHT_BINDINGS.preview, 0, {
+          hdr: bloom.fullView, linear: pipelines.linear,
+        }),
       };
     },
   });

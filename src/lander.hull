@@ -126,13 +126,41 @@ pub action launch()
   }
 }
 
-// Interpolate the same four wave profiles the GPU samples at the waterline.
+// Shared wave-phase projections and ripple kernel compiled identically to
+// both Wasm32 (buoyancy probes) and WGSL (water surface in weave.wgsl).
 // Each wave vector is in radians per metre. 256 / tau converts to samples.
+@shared
+fn wave_phase_a(x: f32, z: f32) -> f32 {
+  return(0.395 * x + 0.23 * z) * 40.743665
+}
+
+@shared
+fn wave_phase_b(x: f32, z: f32) -> f32 {
+  return(- 0.315 * x + 0.617 * z) * 40.743665
+}
+
+@shared
+fn wave_phase_c(x: f32, z: f32) -> f32 {
+  return(0.83 * x - 0.53 * z) * 40.743665
+}
+
+@shared
+fn wave_phase_d(x: f32, z: f32) -> f32 {
+  return(1.37 * x + 0.93 * z) * 40.743665
+}
+
+@shared
+fn ripple_height(dx: f32, dz: f32, age: f32, amp: f32) -> f32 {
+  let ring = sqrt(dx * dx + dz * dz) - age * 4.0
+  return amp * cos(4.7 * ring) * exp(- 0.23 * ring * ring)
+}
+
+// Interpolate the same four wave profiles the GPU samples at the waterline.
 fn elevation(x: f32, z: f32) -> f32 {
-  let a =(0.395 * x + 0.23 * z) * 40.743665
-  let b =(- 0.315 * x + 0.617 * z) * 40.743665
-  let c =(0.83 * x - 0.53 * z) * 40.743665
-  let d =(1.37 * x + 0.93 * z) * 40.743665
+  let a = wave_phase_a(x, z)
+  let b = wave_phase_b(x, z)
+  let c = wave_phase_c(x, z)
+  let d = wave_phase_d(x, z)
   let ia = i32(floor(a))
   let ib = i32(floor(b))
   let ic = i32(floor(c))
@@ -147,11 +175,7 @@ fn elevation(x: f32, z: f32) -> f32 {
   h +=(c - floor(c)) *(Waves.pos[(ic + 1) & 255].z - hc)
   h +=(d - floor(d)) *(Waves.pos[(id + 1) & 255].w - hd)
   if Scene.ripple > 0.001 {
-    let dx = x - Scene.ripple_x
-    let dz = z - Scene.ripple_z
-    let r = sqrt(dx * dx + dz * dz)
-    let ring = r - Scene.ripple_age * 4.0
-    h += Scene.ripple * cos(4.7 * ring) * exp(- 0.23 * ring * ring)
+    h += ripple_height(x - Scene.ripple_x, z - Scene.ripple_z, Scene.ripple_age, Scene.ripple)
   }
   return h
 }

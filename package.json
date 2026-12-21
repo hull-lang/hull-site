@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@alchemy.run/cloudflare": "2.0.0-beta.87",
-    "@hull-lang/sdk": "file:../hull-sdk",
+    "@hull-lang/sdk": "file:../hull/js/hull-sdk",
     "@solidjs/web": "^2.0.5",
     "alchemy": "2.0.0-beta.87",
     "effect": "4.1.4",
@@ -26,7 +26,7 @@
     "@cloudflare/workers-types": "^4.20260101.0",
     "@effect/platform-bun": "4.1.4",
     "@effect/platform-node": "4.1.4",
-    "@hull-lang/vite": "file:../hull-vite",
+    "@hull-lang/vite": "file:../hull/js/hull-vite",
     "@solidjs/vite-plugin": "^3.0.1",
     "@webgpu/types": "^0.1.60",
     "cf": "1.0.0-beta.26",
@@ -34,6 +34,7 @@
     "vite": "^8.4.4"
   },
   "overrides": {
-    "@effect/platform-node-shared": "4.1.4"
+    "@effect/platform-node-shared": "4.1.4",
+    "@hull-lang/sdk": "file:../hull/js/hull-sdk"
   }
 }
