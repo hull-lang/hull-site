@@ -2,6 +2,9 @@
 
 # `hull-site`
 
+> [!WARNING]
+> **Early beta — very unstable.** Hull is under active, rapid development and APIs will change or break without notice. This repository is **not accepting external contributors or pull requests** yet.
+
 Source for **[hull-lang.org](https://hull-lang.org)** and **[hull-lang.org/docs](https://hull-lang.org/docs)** — a Solid 2 + Vite 8 WebGPU showcase built on `hull`, `@hull-lang/sdk`, and `@hull-lang/vite`.
 
 ## Architecture
