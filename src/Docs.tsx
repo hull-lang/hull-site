@@ -29,6 +29,8 @@ const packages = [
   ["hull", "hull", "Language and compiler"],
   ["@hull-lang/sdk", "hull/tree/main/js/hull-sdk", "WebGPU runtime"],
   ["@hull-lang/vite", "hull/tree/main/js/hull-vite", "Build and deploy"],
+  ["@hull-lang/engine", "hull-engine", "Opt-in game engine"],
+  ["hull-lang/examples", "examples", "Live WebGPU showcases"],
   ["hull-3d", "hull/tree/main/libs/hull-3d", "Parametric solids"],
   ["hull-physics", "hull/tree/main/libs/hull-physics", "Deterministic simulation"],
   ["hull-charts", "hull/tree/main/libs/hull-charts", "Streaming charts"],
