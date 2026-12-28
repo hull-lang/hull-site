@@ -212,8 +212,8 @@ fn interval(j: u32) -> f32 {
 }
 
 fn chart(row: u32, u: f32, q: vec3f, line: bool, aspect: f32) -> vec4f {
-  let size = vec2f(mix(0.47, 0.84, s.stacked) * aspect, mix(0.49, min(0.374, 0.74 * aspect), s.stacked));
-  let center = vec2f(0.19 * aspect * (1.0 - s.stacked), mix(0.014, -0.132, s.stacked));
+  let size = vec2f(mix(0.39, 0.84, s.stacked) * aspect, mix(0.20, min(0.20, 0.40 * aspect), s.stacked));
+  let center = vec2f(0.205 * aspect * (1.0 - s.stacked), mix(-0.205, -0.25, s.stacked));
   let timeScale = max(s.spread * 0.95, 0.001);
   let cursor = f32(s.frame_head) / 255.0;
   let bars = select(row >= 536u, row >= 96u, line);
