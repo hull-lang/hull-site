@@ -133,6 +133,7 @@ a:not(.brand):hover svg { color: #79f5db; transform: translate(2px, -2px); }
   background: radial-gradient(ellipse closest-side, rgb(3 6 17 / 76%) 24%, transparent);
 }
 .hero { padding-top: 46svh; }
+.hero-readout { justify-content: center; flex-wrap: wrap; row-gap: 0.6em; margin-top: 1.15em; }
 .hero p, .fallback p, .copy-block p {
   font-size: clamp(19px, 1.58vw, 29px);
   line-height: 1.35;

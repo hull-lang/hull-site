@@ -10,11 +10,11 @@ const tagline = "The deterministic engine language for agents.";
 const tools = [
   {
     name: "hull check", ink: "var(--mint)", icon: "M12 2 3 6v5c0 5 4 9 9 11 5-2 9-6 9-11V6ZM8 12l3 3 5-6",
-    copy: () => <>Static proofs in &lt;5 ms. Check <code>@budget</code>, <code>@unit</code> and WGSL.</>,
+    copy: () => <>Static proofs in &lt;5 ms. Check <code>@budget</code>, <code>@unit</code>, and any WGSL shader — even without <code>.hull</code>.</>,
   },
   {
     name: "hull vqa", ink: "#70cfff", icon: "M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6M8 8h8v8H8Z",
-    copy: () => <>Deterministic pixel, flicker, tiling and SoA oracles.</>,
+    copy: () => <>Deterministic pixel, flicker, tiling, and CPU↔GPU parity oracles.</>,
   },
   {
     name: "hull-vite perf", ink: "var(--amber)", icon: "M2 13h5l3-9 4 16 3-10 2 3h3",
@@ -22,11 +22,11 @@ const tools = [
   },
   {
     name: "@hull-lang/sdk", ink: "#9da8ff", icon: "m2 7 10-5 10 5-10 5ZM2 12l10 5 10-5M2 17l10 5 10-5",
-    copy: () => <>WebGPU graph, multi-panel viewport host, Metal barriers, Solid and React hooks.</>,
+    copy: () => <>WebGPU graph, multi-panel viewport host, Metal barriers, Solid 2 and React hooks.</>,
   },
   {
     name: "@hull-lang/vite", ink: "#ce9bfb", icon: "M14 2 4 14h7l-1 8 10-13h-7Z",
-    copy: () => <><code>.hull?wasm|gpu|sim</code>, <code>// @hull-structs</code>, HMR and prebuilt deploys.</>,
+    copy: () => <><code>.hull?wasm|canvas|compute|render|sim</code>, <code>ENTRY_BINDINGS</code>, HMR, and prebuilt deploys.</>,
   },
   {
     name: "hull-lang/skills", ink: "var(--coral)", icon: "M10 4v16M2 12h16m-14-6 12 12m0-12L4 18M20 2v6m-3-3h6",
@@ -70,12 +70,18 @@ export function Landing() {
         <section class="chapter hero">
           <Show when={status() === "loading"}><div class="loading" role="status" aria-label="Loading Hull"><Mark /></div></Show>
           <p>{tagline}</p>
+          <div class="readout hero-readout">
+            <span>&lt;5 ms compile</span>
+            <span>Zero LLVM</span>
+            <span>Nine targets</span>
+            <span>0 B Wasm GC</span>
+          </div>
         </section>
         <section class="chapter memory">
           <div class="copy-block">
             <code class="package">hull</code>
-            <h2>Flat memory. Zero JS copies.</h2>
-            <p>One layout from Wasm SIMD to WebGPU.</p>
+            <h2>Flat memory. Nine targets. Zero LLVM.</h2>
+            <p>Define data and math once. Emit byte-identical layouts for Wasm SIMD, WebGPU, Metal, Rust, and native.</p>
             <div class="readout">
               <span>prog.simd</span><span>0 B Wasm GC</span>
               <Show when={!paused() && metrics()}>{(stats) => <span>{stats().wasmUs.toFixed(1)} µs / tick</span>}</Show>
