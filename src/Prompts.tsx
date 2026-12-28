@@ -31,7 +31,7 @@ export function Prompts() {
   return (
     <section class="handbook-section" id="prompts">
       <h2>Prompt an agent</h2>
-      <p class="lede">Move your pointer over a preview. Copy its prompt into your coding agent.</p>
+      <p class="lede">Move your pointer over a preview and copy its prompt into your coding agent — or <a class="lede-link" href="https://github.com/hull-lang/examples/tree/main/universe#fork-it--build-a-game-out-of-this-shell">fork the Universe shell</a> to build a full game.</p>
       <div class="prompts">
         {prompts.map((prompt) => {
           let source: HTMLParagraphElement | undefined;

@@ -75,7 +75,8 @@
 .contents {
   border-block: var(--rule);
   padding-block: 12px;
-  gap: clamp(40px, 6vw, 100px);
+  gap: clamp(22px, 3.6vw, 56px);
+  flex-wrap: wrap;
 }
 .contents a { font-size: 17px; letter-spacing: -0.01em; gap: 13px; }
 .contents a span { font: 12px var(--mono); color: var(--mint); }
@@ -93,6 +94,83 @@
 }
 .figures [data-fx] { aspect-ratio: 1.72; }
 .figures h3 { margin-block: 28px 12px; }
+.tracks, .showcases {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(18px, 1.8vw, 28px);
+  margin-top: clamp(32px, 3.4vw, 52px);
+}
+.track, .showcase {
+  padding: clamp(22px, 2.2vw, 34px);
+  border-radius: 18px;
+  border: 1px solid #23304a;
+  background: #070c19;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  transition: border-color 220ms;
+}
+.track:hover, .showcase:hover { border-color: color-mix(in srgb, var(--ink) 45%, #23304a); }
+.track-head, .showcase-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.track-step { font: 12px var(--mono); color: var(--ink); letter-spacing: 0.08em; }
+.track-badge {
+  font: 11px var(--mono);
+  color: var(--ink);
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 10%, #070c19);
+  border: 1px solid color-mix(in srgb, var(--ink) 28%, #070c19);
+}
+.track p, .showcase p { color: #c0cbe0; text-wrap: pretty; }
+.track-cmd {
+  margin-top: auto;
+  padding: 11px 14px;
+  border-radius: 10px;
+  background: #040813;
+  border: 1px solid #1e2a42;
+  font: 12px/1.45 var(--mono);
+  color: #dbe8ff;
+  overflow-x: auto;
+}
+.track-cmd code { white-space: nowrap; }
+.showcase-stats {
+  font: 12px/1.4 var(--mono);
+  color: var(--ink);
+  letter-spacing: 0.01em;
+}
+.showcase-src {
+  min-height: 32px;
+  font: 13px var(--mono);
+  color: var(--muted);
+}
+.showcase-launch {
+  margin-top: auto;
+  width: fit-content;
+  min-height: 40px;
+  padding: 0 15px;
+  border-radius: 9px;
+  font: 14px var(--mono);
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 8%, #070c19);
+  border: 1px solid color-mix(in srgb, var(--ink) 28%, #070c19);
+}
+.showcase-launch:hover {
+  border-color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 16%, #070c19);
+  color: var(--ink);
+}
+.lede-link {
+  display: inline;
+  min-height: 0;
+  color: var(--mint);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
 .prompts {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -156,6 +234,7 @@
   .cover { padding: 3vw 0 5vw; }
   .intro .command { height: 48px; font-size: 13px; padding-inline: 12px; gap: 8px; }
   .intro .command code { margin-right: 0.8em; }
+  .tracks, .showcases { grid-template-columns: 1fr; }
 }
 @media (max-width: 880px) {
   .figures { grid-template-columns: 1fr; gap: 36px; }

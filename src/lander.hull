@@ -77,7 +77,7 @@ pub action present(ms: f32)
   if Scene.frame_count < 256 {
     Scene.frame_count += 1
   }
-  let n = Scene.frame_count
+  let n = clamp(Scene.frame_count, 1, 256)
   let mut total = 0.0
   for i in 0..n {
     total += Scene.trace[(head - i) & 255]
