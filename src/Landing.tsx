@@ -3,9 +3,39 @@ import { createHullStage } from "@hull-lang/sdk/solid";
 import { Links, Mark, Setup } from "./Site";
 import { mountStage, type Metrics } from "./stage";
 
-const chapters = ["Hull", "Memory", "hull-3d", "hull-physics", "hull-charts", "Verification", "Build with Hull"];
+const chapters = ["Hull", "Memory", "hull-3d", "hull-physics", "Use cases", "Verification", "Build with Hull"];
 const last = chapters.length - 1;
 const tagline = "The deterministic engine language for agents.";
+
+const useCases = [
+  {
+    tag: "@hull-lang/engine · --target=sim",
+    title: "Games & Worlds",
+    ink: "var(--mint)",
+    copy: "120 Hz WebGPU worlds in ~200 KB with zero external assets, 0 B Wasm GC, and bit-exact rollback netcode.",
+    example: "Universe",
+    stats: "2⁹⁶ stars · 221 KB · 120 Hz",
+    href: "https://hull-lang.github.io/examples/universe/",
+  },
+  {
+    tag: "hull run · hull-physics · hull-nn",
+    title: "Simulations & RL",
+    ink: "#70cfff",
+    copy: "Sub-10 ms headless Wasm SIMD stepping and 0-byte rollback diffs for training and fuzzing on one SoA slab.",
+    example: "Cosmos",
+    stats: "100k bodies · Wasm SIMD",
+    href: "https://hull-lang.github.io/examples/cosmos/",
+  },
+  {
+    tag: "hull-3d · hull-charts · hull check",
+    title: "CAD, Charts & Shaders",
+    ink: "var(--coral)",
+    copy: "Parametric solids (GLB/STL), 120 Hz GPU oscilloscopes and motion graphics on one device with offline shader proofs.",
+    example: "Helm & Hull",
+    stats: "hull-3d · 6-DOF · 120 Hz",
+    href: "https://hull-lang.github.io/examples/helm-and-hull/",
+  },
+] as const;
 
 const tools = [
   {
@@ -102,25 +132,41 @@ export function Landing() {
             <p>Rigid bodies, cloth, spatial hash, <span class="keep">bit-exact rollback.</span></p>
           </div>
         </section>
-        <section class="chapter domain charts">
-          <div class="copy-block">
-            <code class="package">hull-charts</code>
-            <h2>High-Hz<br />WebGPU charts.</h2>
-            <p>Anti-aliased GPU marks on one device. Zero DOM layout.</p>
-            <div class="readout">
-              <Show when={!paused() && metrics()} fallback={<span>{paused() ? "Paused" : "Sampling frames…"}</span>}>
-                {(stats) => <>
-                  <span>{stats().fps.toFixed(0)} FPS</span>
-                  <span>p50 {stats().p50.toFixed(2)} ms</span>
-                  <span>{stats().wasmUs.toFixed(1)} µs / tick</span>
-                  <span>0 B Wasm GC</span>
-                </>}
-              </Show>
+        <section class="chapter cases">
+          <div class="cases-wrap">
+            <div class="cases-heading">
+              <div class="cases-intro">
+                <code class="package">use cases</code>
+                <h2>Built with Hull.</h2>
+                <div class="readout">
+                  <Show when={!paused() && metrics()} fallback={<span>{paused() ? "Paused" : "Sampling frames…"}</span>}>
+                    {(stats) => <>
+                      <span>{stats().fps.toFixed(0)} FPS</span>
+                      <span>p50 {stats().p50.toFixed(2)} ms</span>
+                      <span>{stats().wasmUs.toFixed(1)} µs / tick</span>
+                      <span>0 B Wasm GC</span>
+                    </>}
+                  </Show>
+                </div>
+              </div>
+              <div class="wave-slot" aria-hidden="true" />
             </div>
-          </div>
-          <div class="chart-key">
-            <span>Frame time</span>
-            <span>Peak-to-peak jitter</span>
+            <div class="cases-grid">
+              {useCases.map((item) => (
+                <article style={{ "--accent": item.ink }}>
+                  <code class="case-tag">{item.tag}</code>
+                  <h3>{item.title}</h3>
+                  <p>{item.copy}</p>
+                  <a class="case-link" href={item.href}>
+                    <span>{item.example}</span>
+                    <small>{item.stats}</small>
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                      <path d="M3 13 13 3M4 3h9v9" stroke="currentColor" stroke-width="1.45" />
+                    </svg>
+                  </a>
+                </article>
+              ))}
+            </div>
           </div>
         </section>
         <section class="chapter proofs">
